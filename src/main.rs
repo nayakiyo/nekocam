@@ -84,7 +84,7 @@ fn overlay_bgra_onto_bgr(
 
 fn main() -> opencv::Result<()> {
     // カメラ
-    let mut cam = videoio::VideoCapture::new(1, videoio::CAP_ANY)?;
+    let mut cam = videoio::VideoCapture::new(0, videoio::CAP_ANY)?;
     if !videoio::VideoCapture::is_opened(&cam)? {
         return Err(opencv::Error::new(
             core::StsError,
@@ -176,7 +176,7 @@ fn main() -> opencv::Result<()> {
             )?;
 
             // そのまま顔矩形の左上に配置
-            let offset_y = (face.height as f32 * 0.65) as i32;
+            let offset_y = (face.height as f32 * 0.45) as i32;
             overlay_bgra_onto_bgr(&mut frame, &overlay, face.x, face.y - offset_y)?;
         }
 
