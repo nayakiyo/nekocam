@@ -83,7 +83,7 @@ fn overlay_bgra_onto_bgr(
 }
 
 fn main() -> opencv::Result<()> {
-    // カメラ
+    // WEBカメラ
     let mut cam = videoio::VideoCapture::new(0, videoio::CAP_ANY)?;
     if !videoio::VideoCapture::is_opened(&cam)? {
         return Err(opencv::Error::new(
@@ -92,7 +92,7 @@ fn main() -> opencv::Result<()> {
         ));
     }
 
-    // 透過PNGは UNCHANGED で読み込む（BGRAになる）
+    // オーバーレイ画像を透過PNGとしてUNCHANGEDで読み込む（BGRAになる）
     let overlay_src = imgcodecs::imread(OVERLAY_IMG_PATH, imgcodecs::IMREAD_UNCHANGED)?;
     if overlay_src.empty() {
         return Err(opencv::Error::new(
@@ -117,16 +117,20 @@ fn main() -> opencv::Result<()> {
     // 顔検出器(側面)
     let mut face_cascade2 = objdetect::CascadeClassifier::new("haarcascade_profileface.xml")?;
 
+    // ウィンドウを表示
     highgui::named_window(WINDOWS_NAME, highgui::WINDOW_AUTOSIZE)?;
 
+    // メインループ
     loop {
+        // フレームをキャプチャ
         let mut frame = Mat::default();
         cam.read(&mut frame)?;
         if frame.empty() {
             continue;
         }
 
-        // 顔検出（グレースケールで）
+        // キャプチャしたフレームをグレースケールに変換し
+        // ヒストグラム均一化を適用する
         let mut gray = Mat::default();
         let mut eq = Mat::default();
         imgproc::cvt_color(
@@ -138,7 +142,7 @@ fn main() -> opencv::Result<()> {
         )?;
         imgproc::equalize_hist(&gray, &mut eq)?;
 
-        // まず正面を検出
+        // まず正面で顔検出
         let mut faces = core::Vector::<Rect>::new();
         face_cascade1.detect_multi_scale(
             &eq,
@@ -150,7 +154,7 @@ fn main() -> opencv::Result<()> {
             core::Size::default(),
         )?;
         if faces.len() == 0 {
-            // 正面で検出できなかった場合は側面を検出
+            // 正面で検出できなかった場合は側面で顔検出
             face_cascade2.detect_multi_scale(
                 &eq,
                 &mut faces,
@@ -162,9 +166,9 @@ fn main() -> opencv::Result<()> {
             )?;
         }
 
-        // 検出された顔にオーバーレイを重ねる
+        // 検出された顔にオーバーレイ画像を重ねる
         for face in faces {
-            // 顔サイズに合わせてオーバーレイをリサイズ
+            // 顔サイズに合わせてオーバーレイ画像をリサイズ
             let mut overlay = Mat::default();
             imgproc::resize(
                 &overlay_src,
@@ -175,19 +179,20 @@ fn main() -> opencv::Result<()> {
                 imgproc::INTER_LINEAR,
             )?;
 
-            // そのまま顔矩形の左上に配置
+            // 若干上にズラしてオーバーレイ画像を顔矩形に重ねる
             let offset_y = (face.height as f32 * 0.45) as i32;
             overlay_bgra_onto_bgr(&mut frame, &overlay, face.x, face.y - offset_y)?;
         }
 
+        // フレームをウィンドウに表示する
         highgui::imshow(WINDOWS_NAME, &frame)?;
 
-        // ESCで終了
+        // ESCキーで終了
         if highgui::wait_key(1)? == 27 {
             break;
         }
 
-        // バツボタンで閉じるための処理
+        // バツボタンで終了
         if highgui::get_window_property(WINDOWS_NAME, highgui::WND_PROP_VISIBLE)? < 1.0 {
             break;
         }
